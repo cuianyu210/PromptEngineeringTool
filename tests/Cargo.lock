@@ -140,7 +140,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "forge-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
 ]
@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "forge-prompt-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "forge-core",
  "serde",
@@ -170,7 +170,7 @@ dependencies = [
 
 [[package]]
 name = "forge-providers"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "forge-core",
  "reqwest",
@@ -182,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "forge-storage"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "forge-core",
  "rusqlite",

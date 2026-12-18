@@ -112,6 +112,7 @@ class HistoryRegression(unittest.TestCase):
         self.close_history()
         expect(self.star).to_be_enabled()
         expect(self.previous).to_be_enabled()
+        self.button('打磨').click()
         self.button('优化表达').click()
         self.assertEqual(self.last_data('refine_prompt')['history_id'], 1)
 
@@ -136,6 +137,7 @@ class HistoryRegression(unittest.TestCase):
                 else:
                     undo.click()
                     expect(self.result).to_have_text('旧结果')
+                self.button('打磨').click()
                 self.button('优化表达').click()
                 data = self.last_data('refine_prompt')
                 self.assertEqual(data['current'], '旧结果')
@@ -164,7 +166,7 @@ class HistoryRegression(unittest.TestCase):
         }''')
         if switched:
             self.assertEqual(field.input_value(), '绝不能被覆盖的新草稿')
-            expect(self.page.locator('.empty-result')).to_be_visible()
+            expect(self.page.locator('.result-card')).to_have_count(0)
         else:
             expect(new).to_be_enabled()
             self.close_history()
@@ -178,6 +180,7 @@ class HistoryRegression(unittest.TestCase):
         for reason in ('取消', '中断'):
             with self.subTest(reason=reason):
                 self.loaded()
+                self.button('打磨').click()
                 self.page.evaluate(HOLD_REFINE)
                 self.button('优化表达').click()
                 expect(self.result).to_have_text('非完整片段')

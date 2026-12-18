@@ -45,19 +45,22 @@ class LayoutRegression(unittest.TestCase):
 
     def test_responsive_actions_and_generated_copy(self):
         for w,h in [(1440,900),(1200,800),(1024,640),(1001,570),(900,680),(761,570),
-                    (760,570),(390,844),(360,640),(320,568)]:
+                    (760,570),(680,540),(390,360),(390,844),(360,640),(320,568)]:
             with self.subTest(size=(w,h)):
                 self.size(w,h)
                 self.page.locator('#prompt-input').fill(f'为 {w} 宽的界面写说明。')
                 self.page.evaluate('window.scrollTo(0,0)')
+                self.page.locator('.option-toggle').click()
                 self.fits(['html','.input-card','.preference-grid','.model-bar'])
+                self.page.locator('.option-toggle').click()
+                self.page.evaluate('window.scrollTo(0,0)')
                 self.reachable(self.page.locator('.generate-button'))
-                if w>760:
-                    self.reachable(self.page.locator('.sidebar-bottom .nav-item'))
+                self.reachable(self.button('设置与偏好'))
                 self.page.locator('.generate-button').click()
                 expect(self.page.locator('.rendered-prompt')).to_contain_text('最终版本 Generate')
                 self.page.evaluate('() => new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))')
                 self.reachable(self.button('复制'))
+                self.reachable(self.button('清空'))
                 self.button('复制').click()
                 self.assertTrue(self.page.evaluate("window.lastCopied.startsWith('# 最终版本 Generate')"))
                 self.page.get_by_label('关闭通知').click()
@@ -82,9 +85,9 @@ class LayoutRegression(unittest.TestCase):
     def test_small_screen_new_and_history(self):
         self.size(320,568)
         self.page.locator('#prompt-input').fill('手机初稿')
-        self.button('新建').click()
+        self.button('新建提示词').click()
         expect(self.page.locator('#prompt-input')).to_have_value('')
-        self.button('历史').click()
+        self.button('历史记录').click()
         self.fits(['.history-toolbar','.history-list','.history-card'])
         self.reachable(self.button('清空历史'))
         self.page.locator('.history-open').click()
@@ -92,7 +95,7 @@ class LayoutRegression(unittest.TestCase):
         self.page.get_by_label('查看版本').click()
         self.fits(['.version-list','.version-card'])
         self.page.keyboard.press('Escape')
-        self.button('工作台').click()
+        self.button('新建提示词').click()
         expect(self.page.locator('#prompt-input')).to_be_focused()
 
     def test_empty_edit_remains_editable(self):
@@ -106,7 +109,7 @@ class LayoutRegression(unittest.TestCase):
         self.page.wait_for_function("window.lastCopied==='新的正文'")
 
     def test_model_select_manual_fallback_and_long_identifiers(self):
-        self.size(360,640);self.button('设置').click()
+        self.size(360,640);self.button('设置与偏好').click()
         model=self.page.get_by_label('模型名称',exact=True)
         model.fill('');self.button('保存并使用').click()
         expect(self.page.locator('.form-status.error')).to_contain_text('模型名称')
@@ -118,6 +121,7 @@ class LayoutRegression(unittest.TestCase):
         self.button('保存并使用').click();expect(self.page.locator('.form-status')).to_contain_text('配置已保存')
         self.fits(['.settings-body','.provider-fields','.model-input-row'])
         self.page.keyboard.press('Escape');expect(self.page.get_by_label('切换模型',exact=True)).to_have_value(long_id)
+        self.page.locator('.option-toggle').click()
         self.fits(['html','.model-bar','.model-picker'])
 
     def test_dark_mode_history_and_stream_controls_are_distinct(self):

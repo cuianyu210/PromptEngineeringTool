@@ -37,6 +37,8 @@ struct Ui {
     notice: RwSignal<String>,
     error: RwSignal<bool>,
     raw: RwSignal<bool>,
+    options: RwSignal<bool>,
+    refine: RwSignal<bool>,
     undo: RwSignal<Vec<DraftSnapshot>>,
 }
 
@@ -66,6 +68,8 @@ impl Ui {
             notice: RwSignal::new(String::new()),
             error: RwSignal::new(false),
             raw: RwSignal::new(false),
+            options: RwSignal::new(false),
+            refine: RwSignal::new(false),
             undo: RwSignal::new(Vec::new()),
         }
     }
@@ -136,6 +140,7 @@ impl Ui {
         }
         self.checkpoint();
         self.raw.set(false);
+        self.options.set(false);
         self.input.set(entry.input);
         self.output.set(entry.output);
         self.history_id.set(Some(entry.id));
@@ -143,12 +148,32 @@ impl Ui {
         self.panel.set("");
         ipc::reveal_result();
     }
+    // Only discard the working result. No IPC, history deletion or model reset.
+    fn clear_result(self) {
+        if self.busy.get_untracked() || self.output.with_untracked(|s| s.is_empty()) {
+            return;
+        }
+        self.checkpoint();
+        self.output.set(String::new());
+        self.instruction.set(String::new());
+        self.history_id.set(None);
+        self.raw.set(false);
+        self.refine.set(false);
+        // Do not refocus the textarea: its focus checkpoint would hide the
+        // just-cleared result behind a second, empty snapshot on the undo stack.
+        self.notice.set(String::new());
+        if let Some(win) = web_sys::window() {
+            win.scroll_to_with_x_and_y(0.0, 0.0);
+        }
+    }
     fn new_draft(self) {
         if self.busy.get_untracked() {
             return;
         }
         self.checkpoint();
         self.raw.set(false);
+        self.options.set(false);
+        self.refine.set(false);
         self.input.set(String::new());
         self.output.set(String::new());
         self.instruction.set(String::new());
@@ -188,12 +213,20 @@ impl Ui {
                 self.history
                     .with_untracked(|items| items.iter().any(|e| e.id == *id))
             }));
-            self.notify("已撤销到上次编辑前；已保存的版本未删除。", false);
+            self.notice.set(String::new());
+            if self.output.with_untracked(|s| !s.is_empty()) {
+                ipc::reveal_result();
+            } else {
+                self.raw.set(false);
+            }
         }
     }
     fn edit_input(self, input: String) {
         if self.input.get_untracked() != input {
             self.raw.set(false);
+            if input.trim().is_empty() {
+                self.refine.set(false);
+            }
             self.input.set(input);
             self.output.set(String::new());
             self.history_id.set(None);
@@ -234,7 +267,7 @@ impl Ui {
         }
         spawn_local(async move {
             match ipc::call::<()>("copy_text", json!({"data": text})).await {
-                Ok(()) => self.notify("已复制提示词", false),
+                Ok(()) => self.notify("已复制", false),
                 Err(e) => self.notify(e, true),
             }
         });
@@ -256,7 +289,7 @@ impl Ui {
             return;
         }
         if self.input.get_untracked().trim().is_empty() {
-            self.notify("先写下你的想法，或选择下方的示例。", true);
+            self.notify("请先输入需求。", true);
             return;
         }
         let length = match request_length(
@@ -265,6 +298,7 @@ impl Ui {
         ) {
             Ok(length) => length,
             Err(error) => {
+                self.options.set(true);
                 self.notify(error, true);
                 return;
             }
@@ -369,6 +403,8 @@ impl Ui {
 #[component]
 pub fn Icon(#[prop(default = "spark")] name: &'static str) -> impl IntoView {
     let path = match name {
+        "undo" => "M3 10h11a6 6 0 0 1 0 12h-3M9 4l-6 6 6 6",
+        "gear" => "M9 3h6l.6 2.3 2.1 1.2 2.3-.6 2.5 4.2-1.8 1.9v2l1.4 1.7-2.4 4.1-2.5-.6-1.9 1.1L15 22H9l-.5-2-2-1.2-2.3.6L2 15.3 3.5 14v-3L2 9.5l2.4-4 2.3.6 2-1.1zM15.4 12.5a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 0 1 6.8 0",
         "grid" => "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
         "clock" => "M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6M12 7v5l3 2",
         "star" => "m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z",
@@ -399,7 +435,7 @@ pub fn Icon(#[prop(default = "spark")] name: &'static str) -> impl IntoView {
 
 #[component]
 fn Brand() -> impl IntoView {
-    view! { <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 12h15l7 7v17H13zM28 12v8h7M9 17v22h19M18 26h12M18 31h9"/></svg></span><div><strong>"PromptForge"</strong><span>"提示词工坊"</span></div></div> }
+    view! { <div class="brand"><span class="brand-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 12h15l7 7v17H13zM28 12v8h7M9 17v22h19M18 26h12M18 31h9"/></svg></span><h1>"PromptForge"</h1></div> }
 }
 
 #[component]
@@ -458,60 +494,85 @@ pub fn App() -> impl IntoView {
         "settings" if !ui.busy.get_untracked() && ui.panel.get_untracked().is_empty() => {
             ui.panel.set("settings")
         }
-        "new" if ui.panel.get_untracked().is_empty() => ui.new_draft(),
+        "new" if ui.panel.get_untracked().is_empty() && !ui.busy.get_untracked() => {
+            ui.new_draft();
+            ipc::to_editor();
+        }
         "dismiss" => ui.notice.set(String::new()),
-        "escape" => ui.panel.set(""),
+        "escape" if !ui.panel.get_untracked().is_empty() => ui.panel.set(""),
+        "escape" => {
+            ui.options.set(false);
+            ui.refine.set(false);
+        }
         _ => {}
     });
     ipc::bind_shortcuts(keyboard.as_ref().unchecked_ref());
     keyboard.forget();
     view! {
         <div class="app-shell">
-            <aside class="sidebar">
+            <header class="topbar">
                 <Brand/>
-                <button class="new-button" disabled=move || ui.busy.get() on:click=move |_| { ui.new_draft(); ipc::to_editor(); }><Icon name="plus"/>"新建提示词"<kbd>"N"</kbd></button>
-                <div class="nav-label">"工作空间"</div>
-                <nav aria-label="主导航">
-                    <button class="nav-item active" on:click=move |_| ui.panel.set("")><Icon name="grid"/>"提示词工作台"<span class="nav-dot"/></button>
-                    <button class="nav-item" on:click=move |_| ui.open_history(false)><Icon name="clock"/>"历史记录"<span class="nav-count">{move || ui.history.get().len()}</span></button>
-                    <button class="nav-item" on:click=move |_| ui.open_history(true)><Icon name="star"/>"我的收藏"</button>
+                <nav aria-label="工具栏">
+                    <Show when=move || ui.undo.with(|u| !u.is_empty())>
+                        <button class="icon-button undo" title="撤销编辑" aria-label="撤销编辑" disabled=move || ui.busy.get() on:click=move |_| ui.undo_edit()><Icon name="undo"/><Show when=move || ui.output.with(String::is_empty) && !ui.busy.get()><span>"撤销"</span></Show></button>
+                    </Show>
+                    <button class="icon-button" title="新建提示词 (N)" aria-label="新建提示词" disabled=move || ui.busy.get() on:click=move |_| {ui.new_draft();ipc::to_editor();}><Icon name="plus"/></button>
+                    <button class="icon-button" title="历史记录与收藏" aria-label="历史记录" on:click=move |_| ui.open_history(false)><Icon name="clock"/></button>
+                    <button class="icon-button" title="设置与偏好 (Ctrl+,)" aria-label="设置与偏好" on:click=move |_| ui.panel.set("settings")><Icon name="gear"/></button>
                 </nav>
-                <div class="sidebar-bottom"><button class="connection-card" disabled=move || ui.busy.get() on:click=move |_| ui.panel.set("settings")><span class="connection-icon"><Icon name="link"/></span><span><strong>{move || ui.active_provider().map(|p| p.name).unwrap_or_else(|| "连接你的模型".into())}</strong><small>{move || if ui.active_provider().is_some() { "管理模型配置" } else { "支持多种 API 协议" }}</small></span><Icon name="chevron"/></button>
-                <button class="nav-item" on:click=move |_| ui.panel.set("settings")><Icon name="settings"/>"设置与偏好"<kbd>"Ctrl ,"</kbd></button><div class="local-note"><span class="status-dot"/>"数据保存在本机"</div></div>
-            </aside>
-            <div class="main-shell">
-                <header class="topbar"><div class="breadcrumb"><span class="mobile-brand"><Brand/></span><span class="desktop-crumb"><strong>"提示词工作台"</strong></span></div><div class="topbar-actions"><span class="connection-pill" class:configured=move || ui.active_provider().is_some() && !ui.settings.get().model.is_empty()><span class="status-dot"/>{move || if !ipc::is_native() { "浏览器预览" } else if ui.active_provider().is_some() && !ui.settings.get().model.is_empty() { "已选模型" } else { "未配置模型" }}</span><button class="icon-button" title="主题与偏好" aria-label="主题与偏好" on:click=move |_| ui.panel.set("settings")><Icon name="sun"/></button></div></header>
-                <main id="main-content">
-                    <section class="intro">
-                        <h1>"把想法写成"<em>"好提示词"</em></h1>
-                        <div class="model-bar" class:needs-setup=move || ui.providers.with(|list| list.is_empty())>
-                            <button class="setup-now" disabled=move || ui.busy.get() on:click=move |_| ui.panel.set("settings")><Icon name="link"/>"配置第一个模型"<Icon name="arrow"/></button>
-                            <div class="model-picker"><Icon name="bolt"/><select aria-label="切换模型配置" disabled=move || ui.busy.get() || ui.providers.with(|list| list.is_empty()) prop:value=move || ui.settings.get().active_id on:change=move |e| { let id = event_target_value(&e); if let Some(p) = ui.providers.get_untracked().into_iter().find(|p| p.id == id) { ui.settings.update(|s| { s.active_id = p.id; s.model = p.model; }); ui.save_preferences(); } }><option value="" disabled>"选择站点"</option>{move || ui.providers.get().into_iter().map(|p| view! { <option value=p.id>{p.name}</option> }).collect_view()}</select><button class="icon-button small" title="配置模型" aria-label="配置模型" disabled=move || ui.busy.get() on:click=move |_| ui.panel.set("settings")><Icon name="settings"/></button></div>
-                            <label class="active-model-row"><select aria-label="切换模型" disabled=move || ui.busy.get() || ui.active_provider().is_none() prop:value=move || ui.settings.get().model on:change=move |e| { ui.settings.update(|s| s.model = event_target_value(&e)); ui.save_preferences(); }><option value="" disabled>"选择模型"</option>{move || { let current = ui.settings.get().model; let mut models = ui.active_provider().map(|p| models_for(&p)).unwrap_or_default(); if !current.is_empty() && !models.contains(&current) { models.insert(0, current); } models.into_iter().map(|model| view! { <option value=model.clone()>{model.clone()}</option> }).collect_view() }}</select></label>
-                        </div>
-                    </section>
-                    <div class="workspace-grid">
-                        <section class="editor-card input-card" aria-label="描述你的想法"><div class="card-heading"><div class="heading-title"><span class="step-number">"01"</span><h2>"描述你的想法"</h2></div><span class="subtle-label">"需求 / 已有提示词"</span></div>
-                            <div class="input-body"><label class="sr-only" for="prompt-input">"你的需求或原始提示词"</label><textarea id="prompt-input" class="idea-input" placeholder="输入需求，或粘贴已有提示词…\n例如：用 Godot 4 实现支持堆叠和拖拽的背包系统。" prop:value=move || ui.input.get() disabled=move || ui.busy.get() on:focus=move |_| ui.checkpoint() on:input=move |e| ui.edit_input(event_target_value(&e))/><div class="input-meta" title="Token 为粗略预估，非模型实际计费值"><span><Icon name="shield"/>"发送至所选站点"</span><span>{move || word_count(&ui.input.get())}" 字 · ≈ "{move || estimate_tokens(&ui.input.get())}" Tokens"</span></div></div>
-                            <div class="preferences"><div class="preferences-heading sr-only"><Icon name="settings"/><span>"生成偏好"</span><small>"可选"</small></div><div class="preference-grid">
+            </header>
+            <main id="main-content" class:has-result=move || ui.raw.get() || ui.busy.get() || ui.output.with(|s|!s.is_empty())>
+                <section class="input-card" aria-label="提示词输入">
+                    <div class="input-body"><label class="sr-only" for="prompt-input">"你的需求或原始提示词"</label><textarea id="prompt-input" class="idea-input" placeholder="描述你的需求，或粘贴想优化的提示词…" prop:value=move || ui.input.get() disabled=move || ui.busy.get() on:focus=move |_| ui.checkpoint() on:input=move |e| ui.edit_input(event_target_value(&e))/></div>
+                    <div class="input-footer">
+                        <button class="text-button option-toggle" aria-label="生成选项" aria-controls="options" aria-expanded=move || ui.options.get().to_string() disabled=move || ui.busy.get() on:click=move |_| ui.options.update(|v|*v=!*v)>
+                            <Icon name="settings"/>"选项"
+                            <Show when=move || ui.scene.get()!="自动识别" || ui.length.get()!="标准" || !ui.language.get().is_empty()><i class="active-dot"/></Show>
+                        </button>
+                        <Show when=move || !ui.input.with(|s|s.trim().is_empty())>
+                            <button class="text-button refine-toggle" aria-controls="refine" aria-expanded=move || ui.refine.get().to_string() disabled=move || ui.busy.get() on:click=move |_| ui.refine.update(|v|*v=!*v)><Icon name="spark"/>"打磨"</button>
+                        </Show>
+                        <Show when=move || ui.ready.get() && ui.providers.with(Vec::is_empty) && ui.input.with(|s|s.trim().is_empty())>
+                            <button class="text-button setup-now" on:click=move |_| ui.panel.set("settings")>"配置模型"</button>
+                        </Show>
+                        <Show when=move || ui.busy.get() fallback=move || view! { <button class="primary-button generate-button" title="生成提示词 (Ctrl+Enter)" disabled=move || !ui.ready.get() || ui.input.get().trim().is_empty() on:click=move |_| ui.run(Action::Generate)>"生成提示词"<Icon name="arrow"/></button> }><button class="primary-button cancel-button" disabled=move || ui.cancelling.get() on:click=move |_| ui.cancel()><Icon name="stop"/>{move || if ui.cancelling.get() { "正在停止…" } else { "停止生成" }}</button></Show></div>
+                    <div id="options" class="options" hidden=move || !ui.options.get()>
+                        <div class="model-bar"><div class="model-picker"><Icon name="bolt"/><select aria-label="切换模型配置" disabled=move || ui.busy.get() || ui.providers.with(|list| list.is_empty()) prop:value=move || ui.settings.get().active_id on:change=move |e| { let id = event_target_value(&e); if let Some(p) = ui.providers.get_untracked().into_iter().find(|p| p.id == id) { ui.settings.update(|s| { s.active_id = p.id; s.model = p.model; }); ui.save_preferences(); } }><option value="" disabled>"选择站点"</option>{move || ui.providers.get().into_iter().map(|p| view! { <option value=p.id>{p.name}</option> }).collect_view()}</select><button class="icon-button small" title="配置模型" aria-label="配置模型" disabled=move || ui.busy.get() on:click=move |_| ui.panel.set("settings")><Icon name="settings"/></button></div><label class="active-model-row"><select aria-label="切换模型" disabled=move || ui.busy.get() || ui.active_provider().is_none() prop:value=move || ui.settings.get().model on:change=move |e| { ui.settings.update(|s| s.model = event_target_value(&e)); ui.save_preferences(); }><option value="" disabled>"选择模型"</option>{move || { let current = ui.settings.get().model; let mut models = ui.active_provider().map(|p| models_for(&p)).unwrap_or_default(); if !current.is_empty() && !models.contains(&current) { models.insert(0, current); } models.into_iter().map(|model| view! { <option value=model.clone()>{model.clone()}</option> }).collect_view() }}</select></label></div>
+                        <div class="preferences"><div class="preferences-heading sr-only"><Icon name="settings"/><span>"生成偏好"</span><small>"可选"</small></div><div class="preference-grid">
                                 <label for="prompt-scene">"使用场景"<select aria-label="使用场景" id="prompt-scene" prop:value=move || ui.scene.get() disabled=move || ui.busy.get() on:change=move |e| ui.scene.set(event_target_value(&e))>{SCENES.into_iter().map(|scene| view! { <option value=scene>{scene}</option> }).collect_view()}</select></label>
                                 <label for="prompt-length">"内容长度"<select aria-label="内容长度" id="prompt-length" prop:value=move || ui.length.get() disabled=move || ui.busy.get() on:change=move |e| ui.length.set(event_target_value(&e))>{LENGTHS.into_iter().map(|(value, label)| view! { <option value=value>{label}</option> }).collect_view()}</select></label>
                                 <label>"输出语言"<select prop:value=move || ui.language.get() disabled=move || ui.busy.get() on:change=move |e| ui.language.set(event_target_value(&e))><option value="">"跟随输入"</option><option>"中文"</option><option>"English"</option><option>"日本語"</option></select></label>
                             </div><Show when=move || ui.length.get() == "自定义"><div class="custom-length-row"><label for="custom-length">"自定义字数"</label><input id="custom-length" type="number" inputmode="numeric" min="50" max="5000" step="1" aria-describedby="custom-length-help" aria-invalid=move || request_length("自定义", &ui.custom_length.get()).is_err().to_string() disabled=move || ui.busy.get() prop:value=move || ui.custom_length.get() on:input=move |e| ui.custom_length.set(event_target_value(&e))/><span id="custom-length-help" class:field-error=move || request_length("自定义", &ui.custom_length.get()).is_err()>{move || request_length("自定义", &ui.custom_length.get()).err().unwrap_or_else(|| "50～5000 字".into())}</span></div></Show></div>
-                            <div class="input-footer"><span class="input-note">"生成后可继续修改"</span>
-                            <Show when=move || ui.busy.get() fallback=move || view! { <button class="primary-button generate-button" disabled=move || !ui.ready.get() || ui.input.get().trim().is_empty() on:click=move |_| ui.run(Action::Generate)><Icon name="spark"/>"生成提示词"<kbd>"Ctrl ↵"</kbd></button> }><button class="primary-button cancel-button" disabled=move || ui.cancelling.get() on:click=move |_| ui.cancel()><Icon name="stop"/>{move || if ui.cancelling.get() { "正在停止…" } else { "停止生成" }}</button></Show></div>
-                        </section>
-                        <section class="editor-card result-card" aria-label="生成的提示词" aria-busy=move || ui.busy.get()><div class="card-heading"><div class="heading-title"><span class="step-number">"02"</span><h2>"生成结果"</h2></div><div class="result-heading-actions"><Show when=move || ui.raw.get() || !ui.output.get().is_empty()><button class="icon-button small" title="查看版本" aria-label="查看版本" disabled=move || ui.busy.get() || ui.history_id.get().is_none() on:click=move |_| { ui.query.set(String::new()); ui.refresh_history(); ui.dialog_seq.update(|v| *v+=1); ui.panel.set("versions"); }><Icon name="clock"/></button><button class="icon-button small" title="收藏提示词" aria-label="收藏提示词" class:selected=move || ui.current_entry().is_some_and(|e| e.favorite) disabled=move || ui.busy.get() || ui.history_id.get().is_none() on:click=move |_| { if let Some(id) = ui.history_id.get_untracked() { ui.favorite(id); } }><Icon name="star"/></button><button class="edit-toggle" title="编辑正文或返回预览" aria-label="切换预览和源码" aria-pressed=move || ui.raw.get().to_string() disabled=move || ui.busy.get() on:click=move |_| ui.raw.update(|v| *v = !*v)><Icon name="edit"/>{move || if ui.raw.get(){"预览"}else{"编辑"}}</button></Show><span class="ready-badge">{move || if ui.busy.get() { "生成中" } else if ui.raw.get() { "编辑中" } else if ui.output.get().is_empty() { "待生成" } else { "已生成" }}</span></div></div>
-                        <Show when=move || ui.raw.get() || !ui.output.get().is_empty() || ui.busy.get() fallback=move || view! { <div class="empty-result"><div class="empty-art"><span class="art-orbit orbit-one"/><span class="art-orbit orbit-two"/><div class="paper paper-back"/><div class="paper paper-front"><Icon name="spark"/><i/><i/><i/></div><span class="art-star star-one">"✦"</span><span class="art-star star-two">"+"</span></div><h3>"生成结果会显示在这里"</h3><p>"生成后可以直接编辑、精简或复制。"</p><div class="empty-steps"><span><i>"1"</i>"描述想法"</span><Icon name="arrow"/><span><i>"2"</i>"一键打磨"</span><Icon name="arrow"/><span><i>"3"</i>"复制使用"</span></div></div> }>
-                            <div class="result-content" aria-live="polite"><Show when=move || ui.raw.get() fallback=move || view! { <div class="rendered-prompt">{move || render_prompt(&ui.output.get())}</div> }><textarea class="result-source" aria-label="编辑提示词正文" spellcheck="false" prop:value=move || ui.output.get() disabled=move || ui.busy.get() on:focus=move |_| ui.checkpoint() on:input=move |e| ui.output.set(event_target_value(&e))/></Show><Show when=move || ui.busy.get()><span class="stream-cursor"/></Show></div>
-                        </Show>
-                        <div class="result-footer" title="复制纯正文；Token 为粗略预估，实际值因模型而异"><span><Icon name="check"/>{move || if ui.output.get().is_empty() { "0 字 · ≈ 0 Tokens".into() } else { format!("{} 字 · ≈ {} Tokens", word_count(&ui.output.get()), estimate_tokens(&ui.output.get())) }}</span><button class="secondary-button" disabled=move || ui.busy.get() || ui.output.get().is_empty() on:click=move |_| ui.copy()><Icon name="copy"/>"复制"</button></div></section>
+                        <div class="examples"><span>"示例"</span>{EXAMPLES.into_iter().map(|(category, title, prompt)| view! {
+                            <button class="example-card" title=title disabled=move || ui.busy.get() on:click=move |_| {ui.new_draft();ui.input.set(prompt.into());ipc::to_editor();}>{category}</button>
+                        }).collect_view()}</div>
                     </div>
-                    <Show when=move || (!ui.input.get().trim().is_empty() || !ui.undo.get().is_empty()) && !ui.busy.get()><section class="refine-section" aria-label="继续打磨"><div class="refine-header"><Icon name="spark"/><strong>"继续打磨"</strong><span>{move || if ui.output.get().is_empty() { "直接优化已有提示词，无需先生成" } else { "基于当前结果修改" }}</span></div><div class="undo-actions"><button class="text-button" disabled=move || ui.undo.get().is_empty() on:click=move |_| ui.undo_edit()><Icon name="clock"/>"撤销编辑"</button><button class="text-button" disabled=move || !ui.current_entry().is_some_and(|e| e.versions.len() > 1) on:click=move |_| ui.previous_version()>"上个版本"</button></div><div class="refine-actions">{[Action::Optimize, Action::Complete, Action::Shorten, Action::Enhance].into_iter().map(move |action| view! { <button class="chip-button" on:click=move |_| ui.run(action)>{action_label(action)}<Icon name="arrow"/></button> }).collect_view()}</div><div class="revision-input"><label class="sr-only" for="revision">"自定义修改要求"</label><input id="revision" placeholder="输入修改要求，例如：改成表格输出" prop:value=move || ui.instruction.get() on:input=move |e| ui.instruction.set(event_target_value(&e))/><button class="secondary-button" disabled=move || ui.instruction.get().trim().is_empty() on:click=move |_| ui.run(Action::Revise)>"修改"<Icon name="arrow"/></button></div></section></Show>
-                    <section class="examples-section"><div class="section-caption"><div><Icon name="book"/><h2>"试试这些示例"</h2></div><span>"点击填入编辑器"</span></div><div class="example-grid">{EXAMPLES.into_iter().enumerate().map(move |(index, (category, title, prompt))| view! { <button class="example-card" disabled=move || ui.busy.get() on:click=move |_| { ui.new_draft(); ui.input.set(prompt.into()); ipc::to_editor(); }><span class="example-top"><span class=format!("example-icon example-icon-{index}")><Icon name=match index { 0 => "folder", 1 => "edit", _ => "code" }/></span><span>{category}</span><Icon name="arrow"/></span><strong>{title}</strong><p>{preview(prompt, 42)}</p></button> }).collect_view()}</div></section>
-                </main>
-            </div>
-            <nav class="mobile-nav" aria-label="移动导航"><button on:click=move |_| ipc::to_editor()><Icon name="grid"/>"工作台"</button><button disabled=move || ui.busy.get() on:click=move |_| { ui.new_draft(); ipc::to_editor(); }><Icon name="plus"/>"新建"</button><button on:click=move |_| ui.open_history(false)><Icon name="clock"/>"历史"</button><button on:click=move |_| ui.open_history(true)><Icon name="star"/>"收藏"</button><button on:click=move |_| ui.panel.set("settings")><Icon name="settings"/>"设置"</button></nav>
+                </section>
+                <Show when=move || ui.refine.get() && !ui.busy.get() && !ui.input.with(|s|s.trim().is_empty())>
+                    <section id="refine" class="refine-section" aria-label="继续打磨">
+                        <div class="refine-actions">{[Action::Optimize, Action::Complete, Action::Shorten, Action::Enhance].into_iter().map(move |action| view! { <button class="chip-button" on:click=move |_| ui.run(action)>{action_label(action)}</button> }).collect_view()}</div><div class="revision-input"><label class="sr-only" for="revision">"自定义修改要求"</label><input id="revision" placeholder="输入修改要求，例如：改成表格输出" prop:value=move || ui.instruction.get() on:input=move |e| ui.instruction.set(event_target_value(&e))/><button class="secondary-button" disabled=move || ui.instruction.get().trim().is_empty() on:click=move |_| ui.run(Action::Revise)>"修改"<Icon name="arrow"/></button></div>
+                    </section>
+                </Show>
+                <Show when=move || ui.raw.get() || ui.busy.get() || !ui.output.with(String::is_empty)>
+                    <section class="result-card" aria-label="生成结果" aria-busy=move || ui.busy.get()>
+                        <div class="result-heading">
+                            <h2>{move || if ui.busy.get(){"生成中…"}else{"生成结果"}}</h2>
+                            <div class="result-tools">
+                                <button class="edit-toggle" title="编辑正文或返回预览" aria-label="切换预览和源码" aria-pressed=move || ui.raw.get().to_string() disabled=move || ui.busy.get() on:click=move |_| ui.raw.update(|v| *v = !*v)>{move || if ui.raw.get(){"预览"}else{"编辑"}}</button>
+                                <button class="clear-result" title="只清空结果，保留需求与历史" disabled=move || ui.busy.get() || ui.output.with(String::is_empty) on:click=move |_| ui.clear_result()>"清空"</button>
+                                <button class="secondary-button" disabled=move || ui.busy.get() || ui.output.get().is_empty() on:click=move |_| ui.copy()><Icon name="copy"/>"复制"</button>
+                            </div>
+                        </div>
+                        <div class="result-content" aria-live="polite"><Show when=move || ui.raw.get() fallback=move || view! { <div class="rendered-prompt">{move || render_prompt(&ui.output.get())}</div> }><textarea class="result-source" aria-label="编辑提示词正文" spellcheck="false" prop:value=move || ui.output.get() disabled=move || ui.busy.get() on:focus=move |_| ui.checkpoint() on:input=move |e| ui.output.set(event_target_value(&e))/></Show><Show when=move || ui.busy.get()><span class="stream-cursor"/></Show></div>
+                        <div class="result-meta">
+                            <span title="Token 为预估值">{move || ui.output.with(|s|format!("{} 字 · ≈ {} tokens",word_count(s),estimate_tokens(s)))}</span>
+                            <Show when=move || ui.history_id.get().is_some() && !ui.busy.get()>
+                                <button class="text-button" hidden=move || !ui.current_entry().is_some_and(|e| e.versions.len() > 1) on:click=move |_| ui.previous_version()>"上个版本"</button><button class="icon-button small" title="查看版本" aria-label="查看版本" disabled=move || ui.busy.get() || ui.history_id.get().is_none() on:click=move |_| { ui.query.set(String::new()); ui.refresh_history(); ui.dialog_seq.update(|v| *v+=1); ui.panel.set("versions"); }><Icon name="clock"/></button><button class="icon-button small" title="收藏提示词" aria-label="收藏提示词" class:selected=move || ui.current_entry().is_some_and(|e| e.favorite) disabled=move || ui.busy.get() || ui.history_id.get().is_none() on:click=move |_| { if let Some(id) = ui.history_id.get_untracked() { ui.favorite(id); } }><Icon name="star"/></button>
+                            </Show>
+                        </div>
+                    </section>
+                </Show>
+            </main>
             <Show when=move || !ui.notice.get().is_empty() && ui.panel.get().is_empty()><div class="toast" class:toast-error=move || ui.error.get() role="status" aria-live="polite"><Icon name= "check"/><span>{move || ui.notice.get()}</span><button class="icon-button small" aria-label="关闭通知" on:click=move |_| ui.notice.set(String::new())><Icon name="close"/></button></div></Show>
             {move || match ui.panel.get() { "settings" => view! { <SettingsPanel/> }.into_any(), "history" => view! { <HistoryPanel/> }.into_any(), "versions" => view! { <VersionsPanel/> }.into_any(), _ => ().into_any() }}
         </div>

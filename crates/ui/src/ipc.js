@@ -62,7 +62,7 @@ export function revealResult() {
     const body = result.querySelector('.result-content');
     if (body) body.scrollTop = 0;
     const r = result.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight - (innerWidth <= 760 ? 68 : 0)) {
+    if (r.top < 0 || r.top + 132 > innerHeight) {
       result.scrollIntoView({ block: 'start' });
     }
   });
