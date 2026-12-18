@@ -41,7 +41,7 @@ node --test crates/ui/tests/ipc.test.mjs
 
 ```powershell
 $env:FORGE_UI_TEST_SITE = '绝对路径/到/已构建UI'
-python crates/ui/tests/browser_test.py
+python -B -m unittest discover -s crates/ui/tests -p "*.py" -v
 ```
 
 需要 Python Playwright 和本机 Edge。覆盖桌面/手机、焦点、流式终态、取消、模型/凭据、历史/收藏/恢复、直接优化/撤销、新输入隔离以及纯正文复制。

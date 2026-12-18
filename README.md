@@ -1,4 +1,4 @@
-# PromptForge · 提示词工坊 0.1.0
+# PromptForge · 提示词工坊 0.1.1
 
 用一句需求或已有提示词，生成可直接粘贴到另一段 AI 对话中的成稿。界面使用 Leptos / WebAssembly，Tauri 2 的 Rust 原生端负责网络、提示词组装、历史与密钥。无需账号、同步服务或自建后端。
 
@@ -6,9 +6,11 @@
 
 - **Windows x64**：双击 `PromptForge.exe` 直接使用，或运行 `PromptForge-Setup.exe` 安装。需要 WebView2 Runtime。此构建未做商业 Authenticode 签名。
 - **Android ARM64**：将 `PromptForge.apk` 传到手机后使用系统安装器安装。要求 API 24+、支持 WASM 的新版 Android System WebView。安装包是本地签名的侧载版本，不是应用商店版本。
-- 打开 **设置与偏好 → 模型配置**。填写配置名称、协议、可信中转站的 HTTPS Base URL 和 API Key。点击 **获取模型**，或者直接手填该站实际提供的模型 ID。**测试连接**会向所选服务发出短生成请求，可能产生少量费用。点击 **保存并使用**，关闭设置面板。
+- 首次点击 **配置第一个模型**，也可打开 **设置与偏好 → 模型配置**。填写配置名称、协议、可信中转站的 HTTPS Base URL 和 API Key。点击 **获取模型**，从 **可用模型** 列表选择，或者直接手填该站实际提供的模型 ID。**测试连接**会向所选服务发出短生成请求，可能产生少量费用。点击 **保存并使用**，关闭设置面板。
 - 在工作台输入需求，点击 **生成提示词**。已有成稿可直接点击 **优化表达**；也可以补全、精简、增强、按修改要求迭代。切换到编辑模式可以手改，复制只取原文，不附加状态、标题和字数。复制后可在另一个 AI 的全新会话中粘贴。
 - Windows 快捷键：`Ctrl+Enter` 生成，`Ctrl+Shift+C` 复制，`Ctrl+,` 设置，`Esc` 关闭弹窗。修改原始需求会清除关联的旧输出，重要内容请先复制。
+
+取消或中断打磨后，程序会恢复前一份完整正文；搜索历史不会更改工作台当前记录或收藏状态。手机底部的「新建」用于创建草稿，「工作台」返回输入区。
 
 ## 接入说明
 
@@ -58,11 +60,11 @@ node --test crates/ui/tests/ipc.test.mjs
 # 先构建一次前端。浏览器验证使用本机 Edge 和模拟 IPC。
 python -m pip install playwright
 $env:FORGE_UI_TEST_SITE = (Resolve-Path crates/ui/dist).Path
-python crates/ui/tests/browser_test.py -v
+python -B -m unittest discover -s crates/ui/tests -p "*.py" -v
 ```
 
 离线演示可按 `tests/README.md` 启动回环模拟服务（仅固定样例，不是真实模型）。真机验收步骤见 `tests/ACCEPTANCE.md`。`crates/core/CONTRACT.md` 说明 IPC 及模块接口。正式交付的 `VERIFICATION.txt` 分开记录实际测试、模拟测试与尚未执行的测试。
 
 ## 源码差异及回滚
 
-本次从只有 `Saved/` 日志的目录起步。`DIFF.patch` 是新增项目源码相对空源码基线的 Git 二进制补丁；在空目录用 `git apply /path/to/DIFF.patch` 可重建。`ROLLBACK.sh` 与补丁放在同一目录，用 Git Bash 对**独立源码副本**运行 `bash /path/to/ROLLBACK.sh /path/to/source-copy` 先检查，追加 `--apply` 才实际反向应用。它不负责卸载工具链、清理 Git 历史、应用数据或签名材料。若源码包含未备份的修改，请勿执行回滚。
+本版 `DIFF.patch` 相对于 v0.1.0（`803f024`）。在一份独立的旧版源码副本中运行 `git apply /path/to/DIFF.patch` 即可重建新版。回滚时将 `ROLLBACK.sh` 和补丁放在同一个目录，用 Git Bash 执行 `bash /path/to/ROLLBACK.sh /path/to/新版源码副本` 检查，追加 `--apply` 才实际恢复旧源码。不会更改应用数据、Git 历史或签名材料。

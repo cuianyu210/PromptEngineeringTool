@@ -12,6 +12,12 @@ extern "C" {
     pub fn apply_theme(theme: &str);
     #[wasm_bindgen(js_name = bindShortcuts)]
     pub fn bind_shortcuts(callback: &js_sys::Function);
+    #[wasm_bindgen(js_name = revealResult)]
+    pub fn reveal_result();
+    #[wasm_bindgen(js_name = toEditor)]
+    pub fn to_editor();
+    #[wasm_bindgen(js_name = scheduleDismiss)]
+    pub fn schedule_dismiss(error: bool);
     #[wasm_bindgen(js_name = isNative)]
     pub fn is_native() -> bool;
     #[wasm_bindgen(js_name = confirmAction)]

@@ -43,8 +43,32 @@ export function applyTheme(theme) {
 }
 media?.addEventListener("change", () => { if (chosenTheme === "system") updateTheme(); });
 
-let shortcutHandler;
+let shortcutHandler, dismissTimer, dispatch;
+export function scheduleDismiss(error) {
+  clearTimeout(dismissTimer);
+  dismissTimer = setTimeout(() => dispatch?.("dismiss"), error ? 6500 : 2700);
+}
+export function toEditor() {
+  requestAnimationFrame(() => {
+    window.scrollTo(0, 0);
+    document.getElementById('prompt-input')?.focus({preventScroll: true});
+  });
+}
+export function revealResult() {
+  requestAnimationFrame(() => {
+    if (document.querySelector('[role="dialog"]')) return;
+    const result = document.querySelector('.result-card');
+    if (!result) return;
+    const body = result.querySelector('.result-content');
+    if (body) body.scrollTop = 0;
+    const r = result.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight - (innerWidth <= 760 ? 68 : 0)) {
+      result.scrollIntoView({ block: 'start' });
+    }
+  });
+}
 export function bindShortcuts(callback) {
+  dispatch = callback;
   if (shortcutHandler) document.removeEventListener("keydown", shortcutHandler);
   shortcutHandler = event => {
     if (event.isComposing) return;
@@ -72,11 +96,11 @@ function setupDialogs() {
       previousFocus = document.activeElement;
       activeDialog = dialog;
       document.body.style.overflow = "hidden";
-      dialog.focus();
+      dialog.focus({preventScroll:true});
     } else {
       activeDialog = null;
       document.body.style.overflow = "";
-      if (previousFocus?.isConnected) previousFocus.focus();
+      if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
     }
   });
   dialogObserver.observe(document.body, { childList: true, subtree: true });

@@ -1,1 +1,1 @@
-{"name":"promptforge","private":true,"version":"0.1.0","devDependencies":{"@tauri-apps/cli":"2.13.1"},"scripts":{"tauri":"tauri"}}
+{"name":"promptforge","private":true,"version":"0.1.1","devDependencies":{"@tauri-apps/cli":"2.13.1"},"scripts":{"tauri":"tauri"}}
