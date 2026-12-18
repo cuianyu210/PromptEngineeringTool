@@ -27,7 +27,8 @@ function Android-Environment {
 
 function Set-ReleasePathRemapping {
   # Avoid embedding local usernames and checkout paths in PE/DWARF metadata.
-  $home = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
+  $userHome = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
   $root = [IO.Path]::GetFullPath($Root).TrimEnd('\')
-  $env:RUSTFLAGS = "--remap-path-prefix=$home=/build-user --remap-path-prefix=$root=/src"
+  $env:RUSTFLAGS = "--remap-path-prefix=$userHome=/build-user --remap-path-prefix=$root=/src"
 }
+
