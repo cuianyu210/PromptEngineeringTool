@@ -1,1 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem="windows")]`nfn main(){promptforge_lib::run()}
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+fn main() {
+    promptforge_lib::run()
+}

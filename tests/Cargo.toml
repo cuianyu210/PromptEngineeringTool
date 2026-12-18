@@ -1,0 +1,45 @@
+[package]
+name = "forge-independent-qa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+autotests = false
+
+# Intentionally independent of the application workspace and its other agents.
+[workspace]
+
+[dev-dependencies]
+forge-core = { path = "../crates/core" }
+forge-providers = { path = "../crates/providers" }
+forge-prompt-engine = { path = "../crates/prompt-engine" }
+forge-storage = { path = "../crates/storage" }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tempfile = "3"
+
+[[test]]
+name = "protocol_http"
+path = "integration/protocol_http.rs"
+
+[[test]]
+name = "prompt_contract"
+path = "integration/prompt_contract.rs"
+
+[[test]]
+name = "storage_restart"
+path = "integration/storage_restart.rs"
+
+[[test]]
+name = "schema_security"
+path = "integration/schema_security.rs"
+
+[[test]]
+name = "workflow"
+path = "integration/workflow.rs"
+
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0

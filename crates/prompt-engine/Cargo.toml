@@ -1,8 +1,10 @@
 [package]
-name="forge-prompt-engine"
-version.workspace=true
-edition.workspace=true
+name = "forge-prompt-engine"
+version.workspace = true
+edition.workspace = true
+description = "Compact, deterministic prompt-generation and editing messages"
+
 [dependencies]
-forge-core.workspace=true
-serde.workspace=true
-serde_json.workspace=true
+forge-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

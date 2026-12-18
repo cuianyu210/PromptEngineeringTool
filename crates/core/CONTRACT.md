@@ -2,7 +2,7 @@ Native Tauri IPC: command arguments exactly {data: T} for one input, {} for none
 generate_prompt, refine_prompt: PromptRequest -> Generated (same backend, use refine for edits). Complete means fill useful omissions without inventing facts; missing critical info may use clearly marked placeholders. Optional user clarification can be handled via instruction.
 cancel_generation: String (request_id) -> ()
 list_providers: () -> Vec<Provider>
-save_provider: ProfileInput -> Provider (blank id=new; remember credentials only if base_url and auth/path unchanged; when secrets Some replace key AND extra headers, otherwise preserve both)
+save_provider: ProfileInput -> Provider (blank id=new; remember credentials only if base_url, protocol and auth/path unchanged; when secrets Some replace key AND extra headers, otherwise preserve both)
 test_connection: ProfileInput -> String
 list_models: ProfileInput -> Vec<String>
 delete_provider: String (id) -> ()
