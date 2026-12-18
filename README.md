@@ -48,7 +48,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 ./scripts/build-android.ps1
 ```
 
-Android 还需 Android Studio JBR/JDK（本次为 25）、SDK 平台 36 和 37.0、Build Tools 37.0.0、NDK 27.2.12479018，安装位置不标准时设置 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`。Rust ARM64 库与 APK 按 16 KiB 页对齐。已包含 Gradle 工程，不要重新运行 `tauri android init` 覆盖它。Windows 需允许创建符号链接。首次构建要能访问 Rust、npm、Gradle、Google Maven 等依赖仓库。
+Android 还需 Android Studio JBR/JDK（本次为 25）、SDK 平台 36 和 37.0、Build Tools 37.0.0、NDK 27.2.12479018，安装位置不标准时设置 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`。Rust ARM64 库与 APK 按 16 KiB 页对齐。已包含 Gradle 工程，不要重新运行 `tauri android init` 覆盖它。发布构建脚本自动重映射 Rust 编译路径，避免将开发者用户名或 checkout 路径写入程序调试符号或 panic 信息。Windows 需允许创建符号链接。首次构建要能访问 Rust、npm、Gradle、Google Maven 等依赖仓库。
 
 产物在 `dist/`。Android 脚本首次运行时在 `%LOCALAPPDATA%\PromptForge-Signing` 创建独立 `release.p12` 和当前用户 DPAPI 保护的口令文件。签名身份不随源码发布。后续覆盖安装必须沿用原签名并提升版本；妥善保留原机器和账户的签名资料，不要将密钥提交源码库。另一台机器首次构建会生成不同签名。
 
