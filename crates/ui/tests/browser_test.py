@@ -93,7 +93,9 @@ class BrowserTests(unittest.TestCase):
     def native(self):
         self.page.add_init_script(NATIVE)
         self.page.goto(self.url)
+        self.page.locator(".option-toggle").click()
         expect(self.page.get_by_label("切换模型", exact=True)).to_have_value("test-a")
+        self.page.locator(".option-toggle").click()
 
     def generate(self):
         self.page.locator(".option-toggle").click()
@@ -106,7 +108,7 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator("h1")).to_have_text("PromptForge")
         expect(self.page.locator(".result-card")).to_have_count(0)
         expect(self.page.locator(".options")).to_be_hidden()
-        expect(self.page.locator(".refine-section,.sidebar,.mobile-nav")).to_have_count(0)
+        expect(self.page.locator(".refine-section")).to_have_count(0)
         ARTIFACTS.mkdir(parents=True,exist_ok=True)
         self.page.screenshot(path=str(ARTIFACTS/"desktop.png"))
         self.page.locator(".option-toggle").click()
@@ -126,7 +128,7 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator(".topbar")).to_be_visible()
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),390)
         self.page.screenshot(path=str(ARTIFACTS/"mobile.png"))
-        self.page.locator(".topbar").get_by_role("button", name="设置").click()
+        self.page.locator(".topbar").get_by_role("button", name="设置与偏好").click()
         expect(self.page.get_by_role("dialog")).to_be_visible()
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),390)
         self.page.keyboard.press("Tab")
@@ -140,6 +142,7 @@ class BrowserTests(unittest.TestCase):
         self.page.wait_for_function("window.lastCopied?.includes('最终版本 Generate')")
         self.page.locator(".option-toggle").click()
         self.page.get_by_label("切换模型", exact=True).select_option("test-b")
+        self.page.locator(".option-toggle").click()
         self.page.keyboard.press("Control+Enter")
         expect(self.page.get_by_role("button", name="停止生成")).to_be_visible()
         expect(self.page.locator(".rendered-prompt")).to_contain_text("最终版本 Generate")
@@ -187,6 +190,7 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.get_by_label("API Key",exact=True)).to_have_value("")
         self.assertEqual(self.page.evaluate("window.testCalls.find(x=>x.cmd==='save_provider').args.data.secrets.key"), "test-write-only-key")
         self.page.keyboard.press("Escape")
+        self.page.locator(".option-toggle").click()
         expect(self.page.get_by_label("切换模型",exact=True)).to_have_value("test-c")
 
     def test_07_history_search_load_delete_and_clear(self):

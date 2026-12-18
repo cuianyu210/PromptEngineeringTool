@@ -114,13 +114,14 @@ class HistoryRegression(unittest.TestCase):
         expect(self.previous).to_be_enabled()
         self.button('打磨').click()
         self.button('优化表达').click()
+        self.page.locator('.refine-toggle').click()
         self.assertEqual(self.last_data('refine_prompt')['history_id'], 1)
 
     def test_undo_after_removal_never_reuses_deleted_id(self):
         for command in ('delete_history', 'clear_history'):
             with self.subTest(command=command):
                 self.loaded()
-                self.page.get_by_role('button', name='新建提示词').first.click()
+                self.page.get_by_role('button', name='新建提示词').click()
                 self.open_history()
                 if command == 'delete_history':
                     self.page.get_by_label('删除历史记录', exact=True).click()

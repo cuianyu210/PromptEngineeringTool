@@ -24,3 +24,10 @@ function Android-Environment {
   }
   $env:Path = "$env:JAVA_HOME/bin;$env:Path"
 }
+
+function Set-ReleasePathRemapping {
+  # Avoid embedding local usernames and checkout paths in PE/DWARF metadata.
+  $home = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
+  $root = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+  $env:RUSTFLAGS = "--remap-path-prefix=$home=/build-user --remap-path-prefix=$root=/src"
+}

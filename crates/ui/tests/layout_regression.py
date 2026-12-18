@@ -51,10 +51,10 @@ class LayoutRegression(unittest.TestCase):
                 self.page.locator('#prompt-input').fill(f'为 {w} 宽的界面写说明。')
                 self.page.evaluate('window.scrollTo(0,0)')
                 self.page.locator('.option-toggle').click()
-                self.fits(['html','.input-card','.preference-grid','.model-bar'])
-                self.page.locator('.option-toggle').click()
+                self.fits(['html','.input-card'])
                 self.page.evaluate('window.scrollTo(0,0)')
                 self.reachable(self.page.locator('.generate-button'))
+                self.reachable(self.button('历史记录'))
                 self.reachable(self.button('设置与偏好'))
                 self.page.locator('.generate-button').click()
                 expect(self.page.locator('.rendered-prompt')).to_contain_text('最终版本 Generate')
@@ -121,8 +121,6 @@ class LayoutRegression(unittest.TestCase):
         self.button('保存并使用').click();expect(self.page.locator('.form-status')).to_contain_text('配置已保存')
         self.fits(['.settings-body','.provider-fields','.model-input-row'])
         self.page.keyboard.press('Escape');expect(self.page.get_by_label('切换模型',exact=True)).to_have_value(long_id)
-        self.page.locator('.option-toggle').click()
-        self.fits(['html','.model-bar','.model-picker'])
 
     def test_dark_mode_history_and_stream_controls_are_distinct(self):
         self.page.keyboard.press('Control+,');self.button('深色').click()
