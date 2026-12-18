@@ -1,0 +1,5 @@
+/.verification/target/
+/.verification/cargo-home/
+/.verification/vendor/
+/.delivery/rollback-check/
+/.delivery/patch-check/
